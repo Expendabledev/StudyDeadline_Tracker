@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> Edutrack </title>
+    <style>
+        :root{--card-bg:#fff;--muted:#6b6b6b;--primary:#2563eb}
+        body{font-family:Segoe UI, Roboto, Arial, sans-serif;margin:0;background:#f3f4f6;color:#111}
+        .navbar{background:linear-gradient(90deg,#111827,#1f2937);color:#fff;padding:12px 20px}
+        .navbar .brand{font-weight:600;font-size:18px}
+        .container{max-width:1000px;margin:22px auto;padding:0 16px}
+        .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+        .card{background:var(--card-bg);padding:14px;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:space-between}
+        .card .meta{display:flex;flex-direction:column}
+        .card .title{font-size:13px;color:var(--muted);margin-bottom:6px}
+        .card .count{font-size:20px;font-weight:700;color:#111}
+        .icon{width:40px;height:40px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#fff}
+        .icon.today{background:#10b981}
+        .icon.upcoming{background:#3b82f6}
+        .icon.overdue{background:#ef4444}
+        .icon.completed{background:#ef4444}
+
+        
+        .filters{display:flex;gap:8px}
+        .filter-btn{background:#fff;border:1px solid #e5e7eb;padding:6px 8px;border-radius:6px;cursor:pointer}
+        .filter-btn.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+        .btn-add{background:var(--primary);color:#fff;padding:8px 10px;border-radius:8px;border:none;cursor:pointer}
+        .tasks{margin-top:12px}
+        .task-item{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#fff;border-radius:8px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,0.04)}
+        .task-item .left{max-width:55%}
+        .task-title{font-weight:600}
+        .task-subject{font-size:12px;color:#6b6b6b}
+        .task-deadline{font-size:13px;color:#111;margin-bottom:6px}
+        .status{font-size:12px;display:inline-flex;align-items:center;gap:8px}
+        .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+        .status.pending .dot{background:#f59e0b}
+        .status.overdue .dot{background:#ef4444}
+        .status.completed .dot{background:#10b981}
+        .btn-mark{background:var(--primary);color:#fff;border:none;padding:6px 8px;border-radius:6px;cursor:pointer}
+        .btn-edit{background:#ffffff;border:1px solid #e5e7eb;padding:6px 8px;border-radius:6px;cursor:pointer;color:#111}
+
+        .empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;background:#fff;border-radius:8px;color:#6b6b6b}
+        .empty-icon{font-size:38px;margin-bottom:8px}
+        .empty-title{font-weight:700;color:#111;margin-bottom:6px}
+        .empty-sub{font-size:13px}
+
+      
+        #task-modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:60}
+        .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center}
+        .modal-card{background:#fff;padding:16px;border-radius:10px;min-width:320px;box-shadow:0 6px 24px rgba(0,0,0,0.2);display:flex;flex-direction:column}
+        .modal-card input{margin-bottom:8px;padding:8px;border-radius:6px;border:1px solid #e5e7eb}
+        #modal-cancel{background:transparent;border:1px solid #d1d5db;padding:6px 10px;border-radius:6px;cursor:pointer;color:#111}
+        #modal-submit{background:var(--primary);color:#fff;border:none;padding:6px 10px;border-radius:6px;cursor:pointer}
+
+        @media (max-width:800px){.cards{grid-template-columns:repeat(2,1fr)}}
+        @media (max-width:420px){.cards{grid-template-columns:1fr}}
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="container">
+            <div class="brand">Edutrack</div>
+        </div>
+    </header>
+
+    <main class="container">
+        <section aria-label="Quick overview">
+            <div class="cards">
+                <div class="card" id="card-today">
+                    <div class="meta">
+                        <div class="title">Today</div>
+                        <div class="count" id="count-today">0 tasks</div>
+                    </div>
+                    <div class="icon today" aria-hidden="true"></div>
+                </div>
+
+                <div class="card" id="card-upcoming">
+                    <div class="meta">
+                        <div class="title">Upcoming</div>
+                        <div class="count" id="count-upcoming">0 tasks</div>
+                    </div>
+                    <div class="icon upcoming" aria-hidden="true"></div>
+                </div>
+
+                <div class="card" id="card-overdue">
+                    <div class="meta">
+                        <div class="title">Overdue</div>
+                        <div class="count" id="count-overdue">0 tasks</div>
+                    </div>
+                    <div class="icon overdue" aria-hidden="true"></div>
+                </div>
+
+                <div class="card" id="card-completed">
+                    <div class="meta">
+                        <div class="title">Completed</div>
+                        <div class="count" id="count-completed">0 tasks</div>
+                    </div>
+                    <div class="icon completed" aria-hidden="true"></div>
+                </div>
+            </div>
+        </section>
+
+        <section aria-label="Tasks" style="margin-top:20px">
+            <h2 style="margin:0 0 12px 0;font-size:18px;color:#111">Tasks</h2>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap">
+                <div class="filters">
+                    <button class="filter-btn active" data-filter="all">All</button>
+                    <button class="filter-btn" data-filter="today">Today</button>
+                    <button class="filter-btn" data-filter="overdue">Overdue</button>
+                    <button class="filter-btn" data-filter="completed">Completed</button>
+                </div>
+                <div>
+                    <button id="add-task-btn" class="btn-add">+ Add Task</button>
+                </div>
+            </div>
+
+            <div class="tasks">
+                <div class="task-list" id="task-list" role="list"></div>
+            </div>
+        </section>
+    </main>
+
+    
+    <div id="task-modal" aria-hidden="true">
+        <div class="modal-backdrop" role="dialog" aria-modal="true">
+            <form class="modal-card" id="modal-form">
+                <h3 style="margin:0 0 8px 0">Task</h3>
+                <input id="modal-title" placeholder="Title" required />
+                <input id="modal-subject" placeholder="Subject" />
+                <input id="modal-deadline" type="datetime-local" />
+                <input id="modal-id" type="hidden" />
+                <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
+                    <button type="button" id="modal-cancel">Cancel</button>
+                    <button type="submit" id="modal-submit">Add Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Task list logic with explicit statuses (pending, completed, overdue)
+        (function(){
+            const sampleTasks = [
+                {id:1,title:'Read chapter 4',subject:'Math',deadline:'2025-12-31T18:00',done:false},
+                {id:2,title:'Submit lab report',subject:'Physics',deadline:'2025-12-30T23:59',done:false},
+                {id:3,title:'Practice vocabulary',subject:'English',deadline:'2026-01-02T09:00',done:true},
+                {id:4,title:'Finish project draft',subject:'History',deadline:'2025-12-31T12:00',done:false}
+            ];
+
+            let tasks;
+            try{
+                const stored = localStorage.getItem('edu_tasks');
+                tasks = stored ? JSON.parse(stored) : sampleTasks.slice();
+            }catch(e){ tasks = sampleTasks.slice(); }
+
+            let currentFilter = 'all';
+            const $list = document.getElementById('task-list');
+
+            const fmt = (iso)=>{
+                const d = new Date(iso);
+                if (isNaN(d)) return '';
+                return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            };
+
+            function toDatetimeLocal(iso){
+                const d = new Date(iso);
+                if (isNaN(d)) return '';
+                const pad = n=>String(n).padStart(2,'0');
+                return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            }
+
+            function refreshStatuses(){
+                const now = new Date();
+                (tasks||[]).forEach(t=>{
+                    if(t.done || t.status === 'completed'){
+                        t.status = 'completed';
+                        t.done = true;
+                        return;
+                    }
+                    const d = new Date(t.deadline);
+                    if(isNaN(d)){
+                        t.status = 'pending';
+                        t.done = false;
+                        return;
+                    }
+                    if(d < now){
+                        t.status = 'overdue';
+                        t.done = false;
+                    }else{
+                        t.status = 'pending';
+                        t.done = false;
+                    }
+                });
+            }
+
+            function render(){
+                $list.innerHTML = '';
+                if(!tasks || tasks.length === 0){
+                    showEmptyState();
+                    updateCounts();
+                    return;
+                }
+                refreshStatuses();
+
+                const now = new Date();
+                const visible = tasks.filter(t=>{
+                    if(currentFilter === 'all') return true;
+                    if(currentFilter === 'completed') return t.status === 'completed';
+                    if(currentFilter === 'today'){
+                        return t.status !== 'completed' && new Date(t.deadline).toDateString() === now.toDateString();
+                    }
+                    if(currentFilter === 'overdue'){
+                        return t.status === 'overdue';
+                    }
+                    return true;
+                });
+
+                if(visible.length === 0){
+                    const el = document.createElement('div');
+                    el.className = 'empty-filter';
+                    el.style.padding = '18px';
+                    el.style.background = '#fff';
+                    el.style.borderRadius = '8px';
+                    el.style.color = '#6b6b6b';
+                    el.innerHTML = currentFilter === 'all' ? '' : `<div>No tasks match the "${currentFilter}" filter.</div>`;
+                    $list.appendChild(el);
+                    updateCounts();
+                    return;
+                }
+
+                visible.forEach(t=>{
+                    const item = document.createElement('div');
+                    item.className = 'task-item';
+                    item.setAttribute('role','listitem');
+                    item.innerHTML = `
+                        <div class="left">
+                            <div class="task-title">${escapeHtml(t.title)}</div>
+                            <div class="task-subject">${escapeHtml(t.subject)}</div>
+                        </div>
+                        <div class="right">
+                            <div class="task-deadline">${fmt(t.deadline)}</div>
+                            <div class="status ${escapeHtml(t.status)}"><span class="dot" aria-hidden="true"></span>${escapeHtml(t.status.charAt(0).toUpperCase() + t.status.slice(1))}</div>
+                            <div style="display:flex;gap:8px;align-items:center">
+                                <button class="btn-edit" data-id="${t.id}">Edit</button>
+                                <button class="btn-mark" data-id="${t.id}">${t.done? 'Undo':'Mark done'}</button>
+                            </div>
+                        </div>
+                    `;
+                    $list.appendChild(item);
+                });
+                attachHandlers();
+                updateCounts();
+            }
+
+            function showEmptyState(){
+                const el = document.createElement('div');
+                el.className = 'empty-state';
+                el.innerHTML = `
+                    <div class="empty-icon">🗒️</div>
+                    <div class="empty-title">No tasks yet</div>
+                    <div class="empty-sub">Add your first task to see it here.</div>
+                `;
+                $list.appendChild(el);
+            }
+
+            function attachHandlers(){
+                $list.querySelectorAll('.btn-mark').forEach(btn=>{
+                    btn.onclick = ()=>{
+                        const id = Number(btn.getAttribute('data-id'));
+                        const t = tasks.find(x=>x.id===id);
+                        if(!t) return;
+                        if(!t.done){
+                            // mark completed (forever)
+                            t.done = true;
+                            t.status = 'completed';
+                        }else{
+                            // undo -> recompute status based on deadline
+                            t.done = false;
+                            const d = new Date(t.deadline);
+                            t.status = (!isNaN(d) && d < new Date()) ? 'overdue' : 'pending';
+                        }
+                        persist();
+                        render();
+                    };
+                });
+
+                $list.querySelectorAll('.btn-edit').forEach(btn=>{
+                    btn.onclick = ()=>{
+                        const id = Number(btn.getAttribute('data-id'));
+                        const t = tasks.find(x=>x.id===id);
+                        if(!t) return;
+                        openModal('edit', t);
+                    };
+                });
+
+                // filter buttons
+                document.querySelectorAll('.filter-btn').forEach(b=>{
+                    b.onclick = ()=>{
+                        document.querySelectorAll('.filter-btn').forEach(x=>x.classList.remove('active'));
+                        b.classList.add('active');
+                        currentFilter = b.getAttribute('data-filter') === 'all' ? 'all' : b.getAttribute('data-filter');
+                        render();
+                    };
+                });
+
+                const addBtn = document.getElementById('add-task-btn');
+                if(addBtn){
+                    addBtn.onclick = ()=> openModal('add');
+                }
+            }
+
+            function updateCounts(){
+                const now = new Date();
+                let today=0, upcoming=0, overdue=0, completed=0;
+                (tasks||[]).forEach(t=>{
+                    if(t.status === 'completed'){ completed++; return; }
+                    if(t.status === 'overdue'){ overdue++; return; }
+                    // pending
+                    const d = new Date(t.deadline);
+                    if(!isNaN(d) && d.toDateString() === now.toDateString()){ today++; return; }
+                    upcoming++;
+                });
+                document.getElementById('count-today').textContent = `${today} tasks`;
+                document.getElementById('count-upcoming').textContent = `${upcoming} tasks`;
+                document.getElementById('count-overdue').textContent = `${overdue} tasks`;
+                document.getElementById('count-completed').textContent = `${completed} tasks`;
+            }
+
+            function persist(){
+                try{ localStorage.setItem('edu_tasks', JSON.stringify(tasks)); }catch(e){}
+            }
+
+            function escapeHtml(str){
+                return String(str).replace(/[&<>\"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":"&#39;"})[s]);
+            }
+
+            // modal open/close and submit
+            function openModal(mode, task){
+                const modal = document.getElementById('task-modal');
+                const title = document.getElementById('modal-title');
+                const subject = document.getElementById('modal-subject');
+                const deadline = document.getElementById('modal-deadline');
+                const hiddenId = document.getElementById('modal-id');
+                const submit = document.getElementById('modal-submit');
+
+                if(mode === 'edit' && task){
+                    title.value = task.title || '';
+                    subject.value = task.subject || '';
+                    deadline.value = toDatetimeLocal(task.deadline) || '';
+                    hiddenId.value = String(task.id);
+                    submit.textContent = 'Update Task';
+                }else{
+                    title.value = '';
+                    subject.value = '';
+                    deadline.value = '';
+                    hiddenId.value = '';
+                    submit.textContent = 'Add Task';
+                }
+                modal.style.display = 'flex';
+            }
+
+            function closeModal(){
+                const modal = document.getElementById('task-modal');
+                modal.style.display = 'none';
+            }
+
+            document.getElementById('modal-cancel').onclick = (e)=>{ e.preventDefault(); closeModal(); };
+            document.getElementById('modal-form').onsubmit = (e)=>{
+                e.preventDefault();
+                const id = document.getElementById('modal-id').value;
+                const title = document.getElementById('modal-title').value.trim();
+                const subject = document.getElementById('modal-subject').value.trim();
+                const deadlineVal = document.getElementById('modal-deadline').value;
+                const deadline = deadlineVal ? new Date(deadlineVal).toISOString() : '';
+
+                if(id){
+                    // update
+                    const t = tasks.find(x=>x.id === Number(id));
+                    if(t){ t.title = title; t.subject = subject; t.deadline = deadline; }
+                }else{
+                    // add
+                    const newId = tasks.length ? Math.max(...tasks.map(x=>x.id)) + 1 : 1;
+                    tasks.push({id:newId,title,subject,deadline,done:false});
+                }
+                persist();
+                closeModal();
+                render();
+            };
+
+            // initial render
+            render();
+        })();
+    </script>
+</body>
+</html>
